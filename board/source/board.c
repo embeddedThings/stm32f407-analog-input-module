@@ -9,10 +9,6 @@
 #include "board.h"
 #include "drv_gpio.h"
 
-#define BOARD_CAN_PORT     GPIOD
-#define BOARD_CAN_RX_PIN   0U
-#define BOARD_CAN_TX_PIN   1U
-#define BOARD_CAN_AF       9U   /* RM0090 / DS8626 AF tablosu: PD0/PD1 AF9 = CAN1 */
 
 typedef struct {
     GPIO_TypeDef *port;
@@ -57,25 +53,9 @@ uint8_t board_button_is_pressed(void)
 }
 
 
-void board_can_pins_init(void)
+void board_analog_pins_init(void)
 {
-    RCC->AHB1ENR |= RCC_AHB1ENR_GPIODEN;
-    (void)RCC->AHB1ENR;          /* Saat aktif olsun diye geri okuma */
-
-    /* Önce AF numarası, SONRA mod. Tersi olursa pin bir an yanlış
-       fonksiyonda kalır; TX'te bus'a sahte bir dominant darbe gidebilir. */
-    drv_gpio_set_af(BOARD_CAN_PORT, BOARD_CAN_TX_PIN, BOARD_CAN_AF);
-    drv_gpio_set_af(BOARD_CAN_PORT, BOARD_CAN_RX_PIN, BOARD_CAN_AF);
-
-    /* 500 kbit/s için yüksek hız gerekmez; yavaş kenar = daha az EMI */
-    drv_gpio_set_speed(BOARD_CAN_PORT, BOARD_CAN_TX_PIN, DRV_GPIO_SPEED_MEDIUM);
-
-    drv_gpio_config(BOARD_CAN_PORT, BOARD_CAN_TX_PIN, DRV_GPIO_MODE_AF, DRV_GPIO_PULL_NONE);
-
-    /* RX'te dahili pull-up YOK: MCP2551 5V ile çalışıyor ve RXD çıkışı ~5V.
-       FT pinin VDD'nin üstünde gerilime dayanabilmesi için dahili
-       pull-up/pull-down kapalı olmalı (DS8626, FT pin notu). */
-    drv_gpio_config(BOARD_CAN_PORT, BOARD_CAN_RX_PIN, DRV_GPIO_MODE_AF, DRV_GPIO_PULL_NONE);
+    drv_gpio_config(GPIOA, 1U, DRV_GPIO_MODE_ANALOG, DRV_GPIO_PULL_NONE);
 }
 
 

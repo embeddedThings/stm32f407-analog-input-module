@@ -7,6 +7,10 @@
 #include "board.h"
 #include "drv_clock.h"
 #include "drv_systick.h"
+#include "drv_adc.h"
+
+#include "adc_convert.h"
+#include "app_config.h"
 
 #define BLINK_PERIOD_MS   1000U
 
@@ -19,14 +23,19 @@ typedef struct {
     uint32_t toggle_count;
 } clock_test_t;
 
+volatile drv_adc_status_t g_adc_status;
+volatile uint16_t g_adc_raw;
+volatile uint32_t g_adc_mv;
+
 /* Live Expressions'ta izlemek icin */
 volatile clock_test_t g_clock_test;
-volatile uint16_t flash_size;
-volatile uint8_t chip_id;
+uint16_t flash_size;
+uint32_t chip_id;
 
 int main(void)
 {
     board_init();
+    board_analog_pins_init();
 
     g_clock_test.status    = drv_clock_init();
     g_clock_test.sysclk_hz = drv_clock_get_sysclk_hz();
@@ -39,14 +48,28 @@ int main(void)
         while (1) { }
     }
 
+    g_adc_status = drv_adc_init(BOARD_AIN_ADC);
+
+    if (g_adc_status == DRV_ADC_OK) {
+        g_adc_status = drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL,
+                                               DRV_ADC_SAMPLE_84_CYCLES);
+    }
+
     drv_systick_init(g_clock_test.hclk_hz);
 
     uint32_t last_toggle = drv_systick_millis();
-
-    flash_size= *(uint16_t *)0x1FFF7A22;
-    chip_id=*(uint8_t *)0xE0042000;
+    uint32_t last_sample = drv_systick_millis();
 
     while (1) {
+        if ((drv_systick_millis() - last_sample) >= 100U) {
+            last_sample += 100U;
+            uint16_t raw = 0U;
+            g_adc_status = drv_adc_read(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL, &raw);
+            if (g_adc_status == DRV_ADC_OK) {
+                g_adc_raw = raw;
+                g_adc_mv  = adc_convert_raw_to_mv(raw, APP_VDDA_MV);
+            }
+        }
         if ((drv_systick_millis() - last_toggle) >= BLINK_PERIOD_MS) {
             last_toggle += BLINK_PERIOD_MS;   /* gecikme birikmez */
             board_led_toggle(BOARD_LED_GREEN);

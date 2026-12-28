@@ -18,7 +18,9 @@ void    board_led_set(board_led_t led, uint8_t on);
 void    board_led_toggle(board_led_t led);
 uint8_t board_button_is_pressed(void);
 
-/* CAN1: PD0 = CAN1_RX <- MCP2551 RXD, PD1 = CAN1_TX -> MCP2551 TXD (AF9) */
-void board_can_pins_init(void);
+/* Analog giris: potansiyometre orta ucu PA1 = ADC1_IN1 */
+#define BOARD_AIN_ADC           ADC1
+#define BOARD_AIN_POT_CHANNEL   1U
+void board_analog_pins_init(void);
 
 #endif /* INCLUDE_BOARD_H_ */
