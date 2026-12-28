@@ -1,0 +1,22 @@
+# --- STM32CubeIDE build output ---
+Debug/
+Release/
+/Bringup/
+*.d
+*.su
+*.cyclo
+*.elf
+*.map
+*.list
+*.bin
+*.hex
+
+# --- Eclipse / CubeIDE workspace ---
+.metadata/
+RemoteSystemsTempFiles/
+*.launch.bak
+
+# --- Operating system ---
+.DS_Store
+Thumbs.db
+desktop.ini
