@@ -16,6 +16,12 @@
 #define ADC_CHANNEL_MAX      18U
 #define ADC_EOC_WAIT_LIMIT   20000U   /* normal olcumun cok ustunde */
 
+/* Datasheet, "Embedded reference voltage": tSTART maks. 10 us */
+#define ADC_VREFINT_START_US   10U
+
+/* Fabrika kalibrasyonu: VDDA = 3,3 V ve 30 C'de okunmus ham deger */
+#define ADC_VREFINT_CAL_ADDR   0x1FFF7A2AUL
+
 static drv_adc_status_t adc_set_prescaler(void)
 {
     const uint32_t pclk2 = drv_clock_get_pclk2_hz();
@@ -31,11 +37,10 @@ static drv_adc_status_t adc_set_prescaler(void)
     return DRV_ADC_ERR_CLOCK;
 }
 
-static void adc_wait_stabilization(void)
+static void adc_wait_us(uint32_t us)
 {
-    /* 168 MHz'de 1 us = 168 cevrim. Her tur birkac cevrim surdugu icin
-     * gercek bekleme 3 us'den uzundur; guvenli taraftayiz. */
-    volatile uint32_t n = (drv_clock_get_hclk_hz() / 1000000U) * ADC_STAB_TIME_US;
+    /* Gercek bekleme istenenden uzundur; alt sinir garantidir */
+    volatile uint32_t n = (drv_clock_get_hclk_hz() / 1000000U) * us;
     while (n > 0U) {
         n--;
     }
@@ -62,7 +67,7 @@ drv_adc_status_t drv_adc_init(ADC_TypeDef *adc)
 
     /* Ac ve oturmasini bekle */
     adc->CR2 |= ADC_CR2_ADON;
-    adc_wait_stabilization();
+    adc_wait_us(ADC_STAB_TIME_US);
 
     return DRV_ADC_OK;
 }
@@ -107,4 +112,13 @@ drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw)
     return DRV_ADC_OK;
 }
 
+void drv_adc_enable_vrefint(void)
+{
+    ADC->CCR |= ADC_CCR_TSVREFE;    /* kanal 17'yi iceride ADC1'e bagla */
+    adc_wait_us(ADC_VREFINT_START_US);
+}
 
+uint16_t drv_adc_get_vrefint_cal(void)
+{
+    return *(const volatile uint16_t *)ADC_VREFINT_CAL_ADDR;
+}

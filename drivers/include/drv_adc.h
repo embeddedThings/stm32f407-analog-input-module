@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include "stm32f4xx.h"
 
+/* Dahili ~1,21 V referans: yalnizca ADC1, kanal 17 */
+#define DRV_ADC_CHANNEL_VREFINT   17U
+
 typedef enum {
     DRV_ADC_OK = 0,
     DRV_ADC_ERR_PARAM,      /* gecersiz parametre */
@@ -35,5 +38,8 @@ drv_adc_status_t drv_adc_set_sample_time(ADC_TypeDef *adc, uint8_t channel,
                                          drv_adc_sample_time_t sample_time);
 drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw);
 
+void drv_adc_enable_vrefint(void);
+
+uint16_t drv_adc_get_vrefint_cal(void);
 
 #endif /* INCLUDE_DRV_ADC_H_ */

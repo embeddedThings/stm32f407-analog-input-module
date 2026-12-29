@@ -27,5 +27,6 @@ PA1 is not 5 V tolerant in analog mode.
 
 ## Status
 
-- [ ] Stage 0: board bring-up ([report](docs/bringup-report.md))
-- [ ] Stage 1: single-channel polling
+- [x] Stage 0: board bring-up ([report](docs/bringup-report.md))
+- [x] Stage 1: single-channel polling
+- [x] Stage 2: supply compensation ekle
