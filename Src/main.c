@@ -1,8 +1,3 @@
-/*
- * Asama 0: iskelet ve saat testi. ADC henuz kullanilmiyor.
- *   Yesil LED : her 1 saniyede bir durum degistirir (1 sn yanik, 1 sn sonuk)
- *   Kirmizi LED: saat ayari basarisiz
- */
 #include <stdint.h>
 #include "board.h"
 #include "drv_clock.h"
@@ -27,10 +22,10 @@ volatile drv_adc_status_t g_adc_status;
 volatile uint16_t g_adc_raw;
 volatile uint32_t g_adc_mv;
 
+volatile uint8_t g_sample_code = 7U;   /* 7 = 480 cevrim, 0 = 3 cevrim */
+
 /* Live Expressions'ta izlemek icin */
 volatile clock_test_t g_clock_test;
-uint16_t flash_size;
-uint32_t chip_id;
 
 int main(void)
 {
@@ -55,6 +50,9 @@ int main(void)
                                                DRV_ADC_SAMPLE_84_CYCLES);
     }
 
+    (void)drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_GND_CHANNEL,
+                                  DRV_ADC_SAMPLE_480_CYCLES);
+
     drv_systick_init(g_clock_test.hclk_hz);
 
     uint32_t last_toggle = drv_systick_millis();
@@ -64,6 +62,11 @@ int main(void)
         if ((drv_systick_millis() - last_sample) >= 100U) {
             last_sample += 100U;
             uint16_t raw = 0U;
+            uint16_t gnd = 0U;
+            (void)drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL,
+                                          (drv_adc_sample_time_t)(g_sample_code & 7U));
+            (void)drv_adc_read(BOARD_AIN_ADC, BOARD_AIN_GND_CHANNEL, &gnd);
+
             g_adc_status = drv_adc_read(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL, &raw);
             if (g_adc_status == DRV_ADC_OK) {
                 g_adc_raw = raw;

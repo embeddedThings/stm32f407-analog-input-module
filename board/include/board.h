@@ -23,4 +23,6 @@ uint8_t board_button_is_pressed(void);
 #define BOARD_AIN_POT_CHANNEL   1U
 void board_analog_pins_init(void);
 
+#define BOARD_AIN_GND_CHANNEL   2U   /* PA2 = ADC1_IN2 */
+
 #endif /* INCLUDE_BOARD_H_ */

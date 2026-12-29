@@ -56,6 +56,8 @@ uint8_t board_button_is_pressed(void)
 void board_analog_pins_init(void)
 {
     drv_gpio_config(GPIOA, 1U, DRV_GPIO_MODE_ANALOG, DRV_GPIO_PULL_NONE);
+
+    drv_gpio_config(GPIOA, 2U, DRV_GPIO_MODE_ANALOG, DRV_GPIO_PULL_NONE);
 }
 
 

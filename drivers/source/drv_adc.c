@@ -91,11 +91,11 @@ drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw)
         return DRV_ADC_ERR_PARAM;
     }
 
-    adc->SQR3 = channel;            /* 8.  hangi kanal? */
+    adc->SQR3 = channel;            /*  ilk sıraya bu kanalı yaz */
     adc->SR   = ~ADC_SR_EOC;        /*     eski "bitti" bayragini sil */
-    adc->CR2 |= ADC_CR2_SWSTART;    /* 9.  baslat */
+    adc->CR2 |= ADC_CR2_SWSTART;    /*  baslat */
 
-    uint32_t n = ADC_EOC_WAIT_LIMIT;    /* 10. bitmesini bekle */
+    uint32_t n = ADC_EOC_WAIT_LIMIT;    /* bitmesini bekle */
     while (((adc->SR & ADC_SR_EOC) == 0U) && (n > 0U)) {
         n--;
     }
@@ -103,7 +103,7 @@ drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw)
         return DRV_ADC_ERR_TIMEOUT;
     }
 
-    *raw = (uint16_t)adc->DR;       /* 11. oku; EOC kendiliginden silinir */
+    *raw = (uint16_t)adc->DR;       /* oku; EOC kendiliginden silinir */
     return DRV_ADC_OK;
 }
 
