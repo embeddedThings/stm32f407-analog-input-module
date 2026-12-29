@@ -47,7 +47,7 @@ int main(void)
 
     if (g_adc_status == DRV_ADC_OK) {
         g_adc_status = drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL,
-                                               DRV_ADC_SAMPLE_84_CYCLES);
+                                               DRV_ADC_SAMPLE_480_CYCLES);
     }
 
     (void)drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_GND_CHANNEL,
