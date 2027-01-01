@@ -22,6 +22,13 @@
 /* Fabrika kalibrasyonu: VDDA = 3,3 V ve 30 C'de okunmus ham deger */
 #define ADC_VREFINT_CAL_ADDR   0x1FFF7A2AUL
 
+#define ADC_EXTSEL_TIM3_TRGO   8U    /* ADC_CR2 EXTSEL: 1000 = TIM3 TRGO */
+#define ADC_IRQ_PRIORITY       5U
+
+static volatile uint16_t s_sample;
+static volatile uint8_t  s_sample_ready;
+static volatile uint32_t s_missed_count;   /* alinmadan ustune yazilan sonuc */
+
 static drv_adc_status_t adc_set_prescaler(void)
 {
     const uint32_t pclk2 = drv_clock_get_pclk2_hz();
@@ -96,9 +103,14 @@ drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw)
         return DRV_ADC_ERR_PARAM;
     }
 
+    /* Timer olcum yaparken araya girip kanali degistirme */
+    if ((adc->CR2 & ADC_CR2_EXTEN) != 0U) {
+        return DRV_ADC_ERR_BUSY;
+    }
+
     adc->SQR3 = channel;            /*  ilk sıraya bu kanalı yaz */
     adc->SR   = ~ADC_SR_EOC;        /*     eski "bitti" bayragini sil */
-    adc->CR2 |= ADC_CR2_SWSTART;    /*  baslat */
+    adc->CR2 |= ADC_CR2_SWSTART;    /* ADC ölçümü baslatılır */
 
     uint32_t n = ADC_EOC_WAIT_LIMIT;    /* bitmesini bekle */
     while (((adc->SR & ADC_SR_EOC) == 0U) && (n > 0U)) {
@@ -108,7 +120,7 @@ drv_adc_status_t drv_adc_read(ADC_TypeDef *adc, uint8_t channel, uint16_t *raw)
         return DRV_ADC_ERR_TIMEOUT;
     }
 
-    *raw = (uint16_t)adc->DR;       /* oku; EOC kendiliginden silinir */
+    *raw = (uint16_t)adc->DR;       /*ADC ölçümü okunur; EOC kendiliginden silinir */
     return DRV_ADC_OK;
 }
 
@@ -122,3 +134,57 @@ uint16_t drv_adc_get_vrefint_cal(void)
 {
     return *(const volatile uint16_t *)ADC_VREFINT_CAL_ADDR;
 }
+
+drv_adc_status_t drv_adc_start_triggered(ADC_TypeDef *adc, uint8_t channel)
+{
+    if ((adc != ADC1) || (channel > ADC_CHANNEL_MAX)) {
+        return DRV_ADC_ERR_PARAM;
+    }
+
+    s_sample_ready = 0U;
+    adc->SQR3 = channel;
+    adc->SR   = ~ADC_SR_EOC;
+    adc->CR1 |= ADC_CR1_EOCIE;      /* olcum bitince kesme iste */
+
+    adc->CR2  = (adc->CR2 & ~(ADC_CR2_EXTSEL | ADC_CR2_EXTEN))
+              | (ADC_EXTSEL_TIM3_TRGO << ADC_CR2_EXTSEL_Pos)  /* kimi dinle? */
+              | ADC_CR2_EXTEN_0;                              /* dinlemeyi ac */
+
+    NVIC_SetPriority(ADC_IRQn, ADC_IRQ_PRIORITY);
+    NVIC_EnableIRQ(ADC_IRQn);
+    return DRV_ADC_OK;
+}
+
+void ADC_IRQHandler(void)
+{
+    if ((ADC1->SR & ADC_SR_EOC) != 0U) {
+
+        /* 1. Onceki sonuc hala rafta mi? Oyleyse simdi kaybolacak */
+        if (s_sample_ready != 0U) {
+            s_missed_count++;
+        }
+
+        /* 2. Yeni sonucu rafa koy (DR okununca EOC silinir) */
+        s_sample = (uint16_t)ADC1->DR;
+
+        /* 3. "Yeni var" bayragini kaldir */
+        s_sample_ready = 1U;
+    }
+}
+
+uint8_t drv_adc_get_sample(uint16_t *raw)
+{
+    if ((raw == NULL) || (s_sample_ready == 0U)) {  /* ilk kontrol = sonucu koyacağım yer bellekte geçerli bir bölge mi ? ikinci kontrol = yeni veri var mı*/
+        return 0U;
+    }
+    s_sample_ready = 0U;
+    *raw = s_sample;
+    return 1U;
+}
+
+uint32_t drv_adc_get_missed_count(void)
+{
+    return s_missed_count;
+}
+
+

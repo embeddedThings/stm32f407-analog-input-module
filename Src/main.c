@@ -7,6 +7,8 @@
 #include "adc_convert.h"
 #include "app_config.h"
 
+#include "drv_sample_timer.h"
+
 #define BLINK_PERIOD_MS   1000U
 
 typedef struct {
@@ -25,6 +27,10 @@ volatile uint16_t g_vref_raw;
 
 volatile uint16_t g_vref_cal;
 volatile uint32_t g_vdda_mv = APP_VDDA_MV;   /* ilk olcume kadar baslangic degeri */
+
+volatile uint32_t g_sample_rate;   /* 1 saniyede sayilan vurus */
+
+volatile uint32_t g_missed_rate;   /* saniyede kaybolan sonuc */
 
 /* Live Expressions'ta izlemek icin */
 volatile clock_test_t g_clock_test;
@@ -48,6 +54,11 @@ int main(void)
     g_adc_status = drv_adc_init(BOARD_AIN_ADC);
 
     if (g_adc_status == DRV_ADC_OK) {
+        g_adc_status = drv_adc_set_sample_time(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL,
+                                               DRV_ADC_SAMPLE_480_CYCLES);
+    }
+
+    if (g_adc_status == DRV_ADC_OK) {
         drv_adc_enable_vrefint();
         g_vref_cal = drv_adc_get_vrefint_cal();		//kalibrasyon değeri -> 1494
         g_adc_status = drv_adc_set_sample_time(BOARD_AIN_ADC, DRV_ADC_CHANNEL_VREFINT,
@@ -56,29 +67,54 @@ int main(void)
 
     drv_systick_init(g_clock_test.hclk_hz);
 
-    uint32_t last_sample = drv_systick_millis();
+    /* Cetveli acilista bir kez olc (timer baslamadan once) */
+    uint16_t raw = 0U;
+    if (drv_adc_read(BOARD_AIN_ADC, DRV_ADC_CHANNEL_VREFINT, &raw) == DRV_ADC_OK) {
+        g_vref_raw = raw;
+        const uint32_t vdda = adc_convert_vdda_mv(raw, g_vref_cal);
+        if (vdda != 0U) {
+            g_vdda_mv = vdda;
+        }
+    }
+
+    /* Once ADC dinlemeye gecsin, sonra timer vurmaya baslasin */
+    if (g_adc_status == DRV_ADC_OK) {
+        g_adc_status = drv_adc_start_triggered(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL);
+    }
+
+    if (drv_sample_timer_init(APP_SAMPLE_RATE_HZ) == DRV_SAMPLE_TIMER_OK) {
+        drv_sample_timer_start();
+    }
+
+    uint32_t last_missed = 0U;
+    uint32_t sample_count = 0U;
+
+
+    uint32_t last_rate    = drv_systick_millis();
+    uint32_t last_toggle  = drv_systick_millis();
 
     while (1) {
-        if ((drv_systick_millis() - last_sample) >= 100U) {
-            last_sample += 100U;
-            uint16_t raw = 0U;
+//    	for (volatile uint32_t i = 0U; i < 200000U; i++) { }
 
-            /* 1. Once cetveli olc: besleme su an kac mV? */
-            if (drv_adc_read(BOARD_AIN_ADC, DRV_ADC_CHANNEL_VREFINT, &raw) == DRV_ADC_OK) {
-                g_vref_raw = raw;	//VREFINT degeri ~1687
-                const uint32_t vdda = adc_convert_vdda_mv(raw, g_vref_cal);
-                if (vdda != 0U) {
-                    g_vdda_mv = vdda;
-                }
-            }
-
-            /* 2. Sonra sensoru olc ve bu beslemeyle mV'a cevir */
-            g_adc_status = drv_adc_read(BOARD_AIN_ADC, BOARD_AIN_POT_CHANNEL, &raw);
-            if (g_adc_status == DRV_ADC_OK) {
-                g_adc_raw = raw;
-                g_adc_mv  = adc_convert_raw_to_mv(raw, g_vdda_mv);
-            }
+        if (drv_adc_get_sample(&raw)) {
+            g_adc_raw = raw;
+            g_adc_mv  = adc_convert_raw_to_mv(raw, g_vdda_mv);
+            sample_count++;
         }
 
+        if ((drv_systick_millis() - last_rate) >= 1000U) {
+            last_rate += 1000U;
+            g_sample_rate = sample_count;
+            sample_count = 0U;
+
+            const uint32_t missed = drv_adc_get_missed_count();
+            g_missed_rate = missed - last_missed;   /* bu saniye kaybolan */
+            last_missed   = missed;
+        }
+
+        if ((drv_systick_millis() - last_toggle) >= BLINK_PERIOD_MS) {
+            last_toggle += BLINK_PERIOD_MS;
+            board_led_toggle(BOARD_LED_GREEN);
+        }
     }
 }
