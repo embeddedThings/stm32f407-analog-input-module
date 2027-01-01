@@ -13,6 +13,8 @@ board, built up in stages towards a multi-channel industrial analog input module
 | `app/` | Application logic |
 | `config/` | Project settings |
 | `tests/bringup/` | Board bring-up firmware (own `main`, shares the drivers) |
+| `tests/drivers/` | Driver tests, each driver alone |
+| `tests/integration/` | Integration tests, drivers working together |
 | `docs/` | Test reports |
 
 ## Wiring

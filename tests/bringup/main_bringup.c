@@ -13,6 +13,12 @@
 #include "test_identity.h"
 #include "test_result.h"
 
+#include "test_sample_timer.h"
+
+#include "test_adc.h"
+
+#include "test_trigger.h"
+
 #define BLINK_PERIOD_MS   1000U
 
 typedef struct {
@@ -22,6 +28,12 @@ typedef struct {
 } bringup_report_t;
 
 volatile bringup_report_t g_bringup;
+
+volatile test_sample_timer_t g_test_timer;
+
+volatile test_adc_t g_test_adc;
+
+volatile test_trigger_t g_test_trigger;
 
 int main(void)
 {
@@ -45,6 +57,26 @@ int main(void)
     }
 
     drv_systick_init(drv_clock_get_hclk_hz());
+
+    /* Bring-up gecti, sira surucu testlerinde. Ilk FAIL'de dur. */
+    test_sample_timer_run(&g_test_timer);
+    if (g_test_timer.overall != TEST_PASS) {
+        board_led_set(BOARD_LED_RED, 1U);
+        while (1) { }
+    }
+
+    test_adc_run(&g_test_adc);
+    if (g_test_adc.overall != TEST_PASS) {
+        board_led_set(BOARD_LED_RED, 1U);
+        while (1) { }
+    }
+
+    test_trigger_run(&g_test_trigger, 1000U);
+    if (g_test_trigger.overall != TEST_PASS) {
+        board_led_set(BOARD_LED_RED, 1U);
+        while (1) { }
+    }
+
     uint32_t last_toggle = drv_systick_millis();
 
     while (1) {

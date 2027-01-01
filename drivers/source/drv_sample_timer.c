@@ -21,7 +21,7 @@ drv_sample_timer_status_t drv_sample_timer_init(uint32_t rate_hz)
     (void)RCC->APB1ENR;
 
     TIM3->CR1 = 0U;                                              /* durdur */
-    TIM3->PSC = (drv_clock_get_tim_apb1_hz() / TIMER_COUNT_HZ) - 1U;
+    TIM3->PSC = (drv_clock_get_tim_apb1_hz() / TIMER_COUNT_HZ - 1U) ;
     TIM3->ARR = (TIMER_COUNT_HZ / rate_hz) - 1U;
     TIM3->CR2 = TIM_CR2_MMS_1;    /* her dolusta disariya vurus (TRGO) ver */
     TIM3->EGR = TIM_EGR_UG;       /* PSC degerini hemen yukle */
